@@ -8,6 +8,8 @@ variable "bucket_name" {
   default = "mybucketproject"
 }
 
+=============================================
+
 2. Configure bucket ownership
 resource "aws_s3_bucket_ownership_controls" "example" {
   bucket = aws_s3_bucket.s3.id
@@ -16,6 +18,7 @@ resource "aws_s3_bucket_ownership_controls" "example" {
     object_ownership = "BucketOwnerPreferred"
   }
 }
+=========================================
 
 3. Allow public access to the bucket
 resource "aws_s3_bucket_public_access_block" "example" {
@@ -26,6 +29,8 @@ resource "aws_s3_bucket_public_access_block" "example" {
   ignore_public_acls      = false
   restrict_public_buckets = false
 }
+
+=======================================
 
 4. Set bucket ACL to public-read
 resource "aws_s3_bucket_acl" "example" {
@@ -38,7 +43,7 @@ resource "aws_s3_bucket_acl" "example" {
   acl    = "public-read"
 }
 
-
+=======================================
 
 5. Upload index.html
 resource "aws_s3_object" "index" {
@@ -49,6 +54,8 @@ resource "aws_s3_object" "index" {
   content_type = "text/html"
 }
 
+==================================
+
 6. Upload error.html
 resource "aws_s3_object" "error" {
   key          = "error.html"
@@ -58,6 +65,8 @@ resource "aws_s3_object" "error" {
   content_type = "text/html"
 }
 
+==================================
+
 7. Upload profile.png
 resource "aws_s3_object" "profile" {
   key    = "profile.png"
@@ -65,6 +74,8 @@ resource "aws_s3_object" "profile" {
   source = "profile.png"
   acl    = "public-read"
 }
+
+==================================
 
 8. Configure static website hosting
 resource "aws_s3_bucket_website_configuration" "example" {
