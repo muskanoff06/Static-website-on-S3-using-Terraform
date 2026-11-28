@@ -1,0 +1,265 @@
+# AWS S3 Static Website Hosting Using Terraform
+
+## 1. Project Overview
+
+This project demonstrates how to create and host a static website on AWS S3 using Terraform (Infrastructure as Code).
+
+Terraform automates the following tasks:
+
+1. Creates an S3 bucket.
+2. Configures bucket ownership.
+3. Configures public access settings.
+4. Applies bucket ACL permissions.
+5. Uploads website files (HTML and images).
+6. Enables static website hosting.
+7. Configures index and error documents.
+
+## 2. Project Architecture
+
+```text
+                 Terraform
+                     |
+                     |
+             AWS Provider
+                     |
+                     |
+              S3 Bucket Created
+                     |
+          +----------+----------+
+          |                     |
+    Ownership Control     Public Access Block
+          |                     |
+          +----------+----------+
+                     |
+                 Bucket ACL
+                     |
+          +----------+----------+
+          |          |          |
+       index.html error.html profile.png
+          |          |          |
+          +----------+----------+
+                     |
+           Website Configuration
+                     |
+          +----------+----------+
+          |                     |
+      Index Document       Error Document
+       index.html             error.html
+                     |
+                     |
+              Static Website
+```
+
+
+## 3. Resource Connections and Dependencies
+
+Understanding how resources connect is the most important part of this project.
+
+### Connection 1: Variable → S3 Bucket
+
+```hcl
+variable "bucket_name" {
+  default = "mybucketproject"
+}
+
+resource "aws_s3_bucket" "s3" {
+  bucket = var.bucket_name
+}
+```
+
+**Connection:**
+
+`var.bucket_name` → Provides the bucket name to `aws_s3_bucket.s3`.
+
+Explanation:
+- Variable stores the bucket name.
+- S3 resource reads the variable.
+- Terraform creates the bucket using that name.
+
+### Connection 2: S3 Bucket → Ownership Control
+
+```hcl
+resource "aws_s3_bucket_ownership_controls" "example" {
+  bucket = aws_s3_bucket.s3.id
+
+  rule {
+    object_ownership = "BucketOwnerPreferred"
+  }
+}
+```
+
+Explanation:
+- First, Terraform creates the S3 bucket.
+- Then it configures ownership controls on that bucket.
+
+### Connection 3: S3 Bucket → Public Access Block
+
+```hcl
+resource "aws_s3_bucket_public_access_block" "example" {
+  bucket = aws_s3_bucket.s3.id
+
+  block_public_acls       = false
+  block_public_policy     = false
+  ignore_public_acls      = false
+  restrict_public_buckets = false
+}
+```
+Explanation:
+- Configures public access settings.
+- Disables the four public-access-block protections.
+- Allows public ACLs and policies to be used.
+
+### Connection 4: Ownership Control + Public Access Block → Bucket ACL
+
+```hcl
+resource "aws_s3_bucket_acl" "example" {
+
+  depends_on = [
+    aws_s3_bucket_ownership_controls.example,
+    aws_s3_bucket_public_access_block.example
+  ]
+
+  bucket = aws_s3_bucket.s3.id
+  acl    = "public-read"
+}
+```
+
+**Connection:**
+
+```text
+Ownership Control --------+
+                          |
+                          +----> Bucket ACL
+                          |
+Public Access Block ------+
+```
+
+Explanation:
+- `depends_on` ensures both configurations are applied first.
+- Bucket ID identifies the bucket.
+- `public-read` allows public reading through ACL permissions.
+
+### Connection 5: S3 Bucket → Website Files
+
+```hcl
+resource "aws_s3_object" "index" {
+  key          = "index.html"
+  bucket       = aws_s3_bucket.s3.id
+  source       = "index.html"
+  acl          = "public-read"
+  content_type = "text/html"
+}
+```
+
+Explanation:
+- `source` identifies the local file.
+- `key` specifies its name inside S3.
+- `bucket` identifies where the file will be uploaded.
+- `content_type` tells the browser the file format.
+
+The same connection is used for `error.html` and `profile.png`.
+
+### Connection 6: Bucket ACL → Website Configuration
+
+```hcl
+resource "aws_s3_bucket_website_configuration" "example" {
+
+  bucket = aws_s3_bucket.s3.id
+
+  index_document {
+    suffix = "index.html"
+  }
+
+  error_document {
+    key = "error.html"
+  }
+
+  depends_on = [
+    aws_s3_bucket_acl.example
+  ]
+}
+```
+
+**Connection:**
+
+`aws_s3_bucket_acl.example` → Website configuration waits for the ACL resource.
+
+Explanation:
+- Bucket ID identifies the website bucket.
+- `index.html` becomes the default home page.
+- `error.html` becomes the configured error page.
+- `depends_on` establishes the required ordering.
+
+## 4. Terraform Execution Steps
+
+### Step 1: Configure AWS credentials
+
+Configure AWS credentials using AWS CLI:
+
+```bash
+aws configure
+```
+
+Provide:
+- AWS Access Key ID
+- AWS Secret Access Key
+- Default region
+- Output format
+
+### Step 2: Initialize Terraform
+
+```bash
+terraform init
+```
+
+Downloads the AWS provider and initializes the working directory.
+
+### Step 3: Validate Configuration
+
+```bash
+terraform validate
+```
+
+Checks Terraform configuration for syntax and structural errors.
+
+### Step 4: Generate Execution Plan
+
+```bash
+terraform plan
+```
+
+Shows which AWS resources Terraform will create, modify, or delete.
+
+### Step 5: Apply Configuration
+
+```bash
+terraform apply
+```
+
+Creates the S3 bucket, configures permissions, uploads files, and enables website hosting.
+
+### Step 6: Get Website Endpoint
+
+Find the S3 bucket website endpoint in:
+
+AWS Console → S3 → Your Bucket → Properties → Static Website Hosting.
+
+Open the endpoint in your browser.
+
+### Step 7: Destroy Resources
+
+```bash
+terraform destroy
+```
+
+Deletes the resources managed by this Terraform configuration. Ensure you have backed up anything important before destroying the bucket.
+
+## 8. Important Notes
+
+1. S3 bucket names must be globally unique.
+2. Public access must be configured carefully.
+3. ACL-based access requires compatible S3 ownership settings.
+4. S3 website endpoints support HTTP, not HTTPS directly.
+5. For production environments, consider CloudFront with a private S3 bucket and Origin Access Control (OAC).
+6. Never commit AWS access keys or secret keys to GitHub.
+7. Use unique Terraform resource labels for each resource block.
